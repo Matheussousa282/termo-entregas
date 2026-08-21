@@ -26,7 +26,18 @@
       box-shadow:0 6px 18px rgba(0,0,0,0.06);
       border-radius:8px;
       padding:18px;
+      position:relative;
+      z-index:0;
+      overflow:hidden;
     }
+
+    /* MARCA D'ÁGUA — aparece somente na impressão/PDF */
+    .watermark{
+      display:none;
+      pointer-events:none;
+      user-select:none;
+    }
+
     header{
       display:flex;
       gap:80px;
@@ -35,6 +46,10 @@
       justify-content: space-between; /* separa título e logo nas extremidades */
     }
     
+    .header-info{
+      width:100%;
+    }
+
     h1{
       font-size:18px;
       margin:0;
@@ -165,19 +180,19 @@
     @media (max-width:860px){
       .form-group{ min-width:unset; flex-basis:48%; }
       header{
-        flex-direction: column;
-        align-items: center; /* centraliza na coluna */
-        gap: 8px;
-        justify-content: center;
+        flex-direction:column;
+        align-items:center;
+        gap:6px;
+        justify-content:center;
       }
-      .logo {
-        width: auto;
-        border: none;
-        background: transparent;
+      .logo{
+        width:100%;
+        border:none;
+        background:transparent;
       }
-      .logo img {
-        height: 35px;
-        width: auto;
+      .logo img{
+        width:min(360px, 86vw);
+        height:auto;
       }
     }
 
@@ -186,23 +201,58 @@
       body{ background: #fff; }
       .container{ box-shadow:none; border-radius:0; padding:0; }
       .no-print{ display:none !important; }
+
+      /* Logo principal no topo da folha */
+      .logo img{
+        width:320px !important;
+        max-width:55vw !important;
+        height:auto !important;
+      }
+      header{
+        margin-bottom:10px;
+        gap:4px;
+      }
       thead th{ background:#ddd !important; color:#000 !important; -webkit-print-color-adjust:exact; }
       /* Mostrar nome e endereço no topo da impressão */
       .print-client-info {
         display: block;
+      }
+      /* Marca d'água centralizada na folha e repetida nas páginas do PDF */
+      .watermark{
+        display:block !important;
+        position:fixed !important;
+        top:50% !important;
+        left:50% !important;
+        transform:translate(-50%, -50%) !important;
+        width:68% !important;
+        max-width:none !important;
+        height:auto !important;
+        opacity:0.09 !important;
+        z-index:10 !important;
+        pointer-events:none !important;
+        user-select:none !important;
+        -webkit-print-color-adjust:exact;
+        print-color-adjust:exact;
+      }
+
+      /* Todo o conteúdo fica acima da marca d'água */
+      .container > *:not(.watermark){
+        position:relative;
+        z-index:20;
       }
     }
   </style>
 </head>
 <body>
   <div class="container">
+    <img class="watermark" src="logo-naldo-transparente.png" alt="" />
     <header>
-      <div>
+      <div class="logo">
+        <img src="logo-naldo-transparente.png" alt="Naldo Pré Moldados" />
+      </div>
+      <div class="header-info">
         <h1>TERMO DE ENTREGAS E RECEBIMENTOS DE MATERIAIS</h1>
         <p class="sub">Preencha os campos abaixo para registrar entradas e saídas de materiais.</p>
-      </div>
-      <div class="logo">
-        <!-- Se quiser colocar logo aqui -->
       </div>
     </header>
 
