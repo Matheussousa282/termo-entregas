@@ -225,6 +225,45 @@
         position:relative;
         z-index:20;
       }
+
+      @page{
+        size:A4 landscape;
+        margin:12mm;
+      }
+
+      html, body{
+        width:100%;
+        margin:0 !important;
+        padding:0 !important;
+        -webkit-print-color-adjust:exact !important;
+        print-color-adjust:exact !important;
+      }
+
+      .container{
+        width:100% !important;
+        max-width:none !important;
+        margin:0 !important;
+        padding:0 !important;
+        overflow:visible !important;
+      }
+
+      table{
+        width:100% !important;
+        table-layout:fixed;
+        font-size:10px !important;
+        page-break-inside:auto;
+      }
+
+      thead{ display:table-header-group; }
+      tfoot{ display:table-footer-group; }
+      tr{
+        page-break-inside:avoid;
+        break-inside:avoid;
+      }
+      th, td{
+        padding:5px 4px !important;
+        overflow-wrap:anywhere;
+      }
     }
   </style>
 </head>
@@ -469,15 +508,52 @@
       document.getElementById('valorUnit').value = '0.00';
     });
 
-    document.getElementById('printBtn').addEventListener('click', ()=>{
-      // Atualiza a div de impressão com os valores atuais
+    document.getElementById('printBtn').addEventListener('click', async ()=>{
       const cliente = document.getElementById('cliente').value.trim();
       const endereco = document.getElementById('endereco').value.trim();
-      printClientInfoEl.innerHTML = `
-        <span><strong>Nome:</strong> ${cliente || '__________'}</span>
-        <span><strong>Endereço:</strong> ${endereco || '__________'}</span>
-      `;
-      window.print();
+
+      if(!tbody.querySelector('tr')){
+        alert('Adicione pelo menos um material antes de gerar o PDF.');
+        return;
+      }
+
+      // Monta os dados do cliente sem inserir texto digitado como HTML.
+      printClientInfoEl.replaceChildren();
+      const nomeSpan = document.createElement('span');
+      const nomeLabel = document.createElement('strong');
+      nomeLabel.textContent = 'Nome: ';
+      nomeSpan.append(nomeLabel, document.createTextNode(cliente || '__________'));
+
+      const enderecoSpan = document.createElement('span');
+      const enderecoLabel = document.createElement('strong');
+      enderecoLabel.textContent = 'Endereço: ';
+      enderecoSpan.append(enderecoLabel, document.createTextNode(endereco || '__________'));
+
+      printClientInfoEl.append(nomeSpan, enderecoSpan);
+
+      const btn = document.getElementById('printBtn');
+      const textoOriginal = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Preparando PDF...';
+
+      try{
+        // Aguarda o navegador atualizar o layout antes de abrir a impressão.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        window.print();
+      }catch(error){
+        alert('Não foi possível abrir a impressão. Tente novamente pelo navegador.');
+        console.error(error);
+      }finally{
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
+      }
+    });
+
+    // Mantém o documento atualizado caso o usuário abra a impressão pelo navegador.
+    window.addEventListener('beforeprint', ()=>{
+      const cliente = document.getElementById('cliente').value.trim();
+      const endereco = document.getElementById('endereco').value.trim();
+      printClientInfoEl.textContent = `Nome: ${cliente || '__________'}    Endereço: ${endereco || '__________'}`;
     });
 
     document.getElementById('exportBtn').addEventListener('click', ()=>{
@@ -512,3 +588,4 @@
   </script>
 </body>
 </html>
+ 
