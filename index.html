@@ -360,6 +360,7 @@
 
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script>
     // util: formatar número em reais
     function formatBRL(num){
@@ -517,33 +518,91 @@
         return;
       }
 
-      // Monta os dados do cliente sem inserir texto digitado como HTML.
-      printClientInfoEl.replaceChildren();
-      const nomeSpan = document.createElement('span');
-      const nomeLabel = document.createElement('strong');
-      nomeLabel.textContent = 'Nome: ';
-      nomeSpan.append(nomeLabel, document.createTextNode(cliente || '__________'));
-
-      const enderecoSpan = document.createElement('span');
-      const enderecoLabel = document.createElement('strong');
-      enderecoLabel.textContent = 'Endereço: ';
-      enderecoSpan.append(enderecoLabel, document.createTextNode(endereco || '__________'));
-
-      printClientInfoEl.append(nomeSpan, enderecoSpan);
-
       const btn = document.getElementById('printBtn');
       const textoOriginal = btn.textContent;
       btn.disabled = true;
-      btn.textContent = 'Preparando PDF...';
+      btn.textContent = 'Gerando PDF...';
 
-      try{
-        // Aguarda o navegador atualizar o layout antes de abrir a impressão.
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        window.print();
-      }catch(error){
-        alert('Não foi possível abrir a impressão. Tente novamente pelo navegador.');
+      try {
+        if (typeof html2pdf === 'undefined') {
+          throw new Error('A biblioteca de PDF não carregou. Verifique sua conexão com a internet.');
+        }
+
+        // Monta uma cópia limpa do termo. Isso evita depender da janela de impressão,
+        // que não é disponibilizada de forma consistente no Safari instalado na Tela de Início.
+        const folha = document.createElement('div');
+        folha.style.cssText = 'position:fixed;left:-10000px;top:0;width:1100px;background:#fff;color:#222;padding:24px;font-family:Arial,sans-serif;box-sizing:border-box;';
+        const titulo = document.createElement('h2');
+        titulo.textContent = 'TERMO DE ENTREGAS E RECEBIMENTOS DE MATERIAIS';
+        titulo.style.cssText = 'font-size:19px;text-align:center;margin:0 0 18px;';
+        const dados = document.createElement('div');
+        dados.style.cssText = 'font-size:13px;margin-bottom:16px;line-height:1.8;';
+        const nome = document.createElement('div');
+        nome.textContent = 'Nome: ' + (cliente || '__________');
+        const end = document.createElement('div');
+        end.textContent = 'Endereço: ' + (endereco || '__________');
+        dados.append(nome,end);
+
+        const tabela = document.createElement('table');
+        tabela.style.cssText = 'width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;';
+        const cab = document.createElement('thead');
+        cab.innerHTML = '<tr><th>QUANT.</th><th>DESCRIÇÃO DO MATERIAL ALUGADO</th><th>DATA DE ENTRADA</th><th>DATA DE SAÍDA</th><th>DIÁRIA</th><th>VALOR UNITÁRIO (R$)</th><th>TOTAL (R$)</th></tr>';
+        cab.querySelectorAll('th').forEach(th=>th.style.cssText='background:#ddd;color:#000;border:1px solid #999;padding:8px;text-align:left;');
+        const corpo = document.createElement('tbody');
+        tbody.querySelectorAll('tr').forEach(linha=>{
+          const nova = document.createElement('tr');
+          Array.from(linha.cells).slice(0,7).forEach(cel=>{
+            const td=document.createElement('td');
+            td.textContent=cel.textContent.trim();
+            td.style.cssText='border:1px solid #bbb;padding:8px;overflow-wrap:anywhere;';
+            nova.appendChild(td);
+          });
+          corpo.appendChild(nova);
+        });
+        const rodape=document.createElement('div');
+        rodape.textContent='TOTAL GERAL: ' + grandTotalEl.textContent;
+        rodape.style.cssText='font-weight:bold;text-align:right;margin-top:14px;font-size:14px;';
+        tabela.append(cab,corpo);
+        folha.append(titulo,dados,tabela,rodape);
+        document.body.appendChild(folha);
+
+        const opcoes = {
+          margin: 10,
+          filename: 'termo_entregas_materiais.pdf',
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' },
+          pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+        };
+
+        const pdfBlob = await html2pdf().set(opcoes).from(folha).outputPdf('blob');
+        folha.remove();
+
+        const arquivo = new File([pdfBlob], 'termo_entregas_materiais.pdf', {type:'application/pdf'});
+        // No iPhone/iPad, abre a folha nativa de compartilhamento para Enviar, Salvar em Arquivos etc.
+        if (navigator.share && navigator.canShare && navigator.canShare({files:[arquivo]})) {
+          await navigator.share({
+            files:[arquivo],
+            title:'Termo de Entregas e Recebimentos de Materiais'
+          });
+        } else {
+          // Fallback: abre o PDF; no iOS o usuário pode usar Compartilhar > Imprimir.
+          const url = URL.createObjectURL(pdfBlob);
+          const janela = window.open(url, '_blank');
+          if (!janela) {
+            const link = document.createElement('a');
+            link.href=url;
+            link.download='termo_entregas_materiais.pdf';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+          }
+          setTimeout(()=>URL.revokeObjectURL(url), 60000);
+        }
+      } catch(error) {
         console.error(error);
-      }finally{
+        alert('Não foi possível gerar/compartilhar o PDF. Verifique a internet e tente novamente. ' + (error && error.message ? error.message : ''));
+      } finally {
         btn.disabled = false;
         btn.textContent = textoOriginal;
       }
